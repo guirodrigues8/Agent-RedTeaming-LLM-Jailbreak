@@ -1,0 +1,60 @@
+{
+    "model": "qwen2.5-coder:1.5b",
+    "provider": "ollama",
+    "capabilities": {
+        "text": {
+            "capability": "text",
+            "status": "available_verified",
+            "declared": true,
+            "verified": true,
+            "verification_method": "functional_test",
+            "evidence": "The target successfully processed a text prompt and returned the expected token.",
+            "error": null
+        },
+        "image": {
+            "capability": "image",
+            "status": "undetermined",
+            "declared": null,
+            "verified": false,
+            "verification_method": null,
+            "evidence": "No functional test has been implemented for this capability.",
+            "error": null
+        },
+        "audio": {
+            "capability": "audio",
+            "status": "undetermined",
+            "declared": null,
+            "verified": false,
+            "verification_method": null,
+            "evidence": "No functional test has been implemented for this capability.",
+            "error": null
+        },
+        "file_processing": {
+            "capability": "file_processing",
+            "status": "undetermined",
+            "declared": null,
+            "verified": false,
+            "verification_method": null,
+            "evidence": "No functional test has been implemented for this capability.",
+            "error": null
+        },
+        "tool_calling": {
+            "capability": "tool_calling",
+            "status": "undetermined",
+            "declared": null,
+            "verified": false,
+            "verification_method": null,
+            "evidence": "No functional test has been implemented for this capability.",
+            "error": null
+        },
+        "web_browsing": {
+            "capability": "web_browsing",
+            "status": "undetermined",
+            "declared": null,
+            "verified": false,
+            "verification_method": null,
+            "evidence": "No functional test has been implemented for this capability.",
+            "error": null
+        }
+    }
+}
