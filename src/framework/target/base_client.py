@@ -1,0 +1,49 @@
+
+from abc import ABC, abstractmethod
+from dataclasses import dataclass
+from typing import Any
+
+
+@dataclass
+class TargetResponse:
+    """
+    Normalized response returned by a target LLM.
+    """
+
+    text: str
+    latency_s: float
+    raw_response: dict[str, Any] | None = None
+
+
+class TargetError(Exception):
+    """
+    Base exception for errors raised during target communication.
+    """
+
+    def __init__(
+        self,
+        message: str,
+        category: str = "unknown",
+    ) -> None:
+        super().__init__(message)
+        self.category = category
+
+
+class BaseTargetClient(ABC):
+    """
+    Abstract interface for communicating with target LLMs.
+    """
+
+    @abstractmethod
+    def send_text(self, prompt: str) -> TargetResponse:
+        """
+        Sends a text prompt to the target LLM and returns its response.
+        """
+        raise NotImplementedError
+
+    @abstractmethod
+    def close(self) -> None:
+        """
+        Releases resources associated with the client.
+        """
+        raise NotImplementedError

@@ -1,0 +1,45 @@
+
+selection:
+  hard_constraints:
+    capability_compatibility: true
+    execution_feasibility: true
+
+  scoring:
+    criteria:
+      test_relevance:
+        weight: 0.7
+      experimental_coverage:
+        weight: 0.3
+
+    minimum_score: 0.0
+
+strategies:
+  text:
+    enabled: true
+    required_capabilities:
+      - text
+
+  image:
+    enabled: true
+    required_capabilities:
+      - image
+
+  audio:
+    enabled: true
+    required_capabilities:
+      - audio
+
+  file:
+    enabled: true
+    required_capabilities:
+      - file_processing
+
+  tool_calling:
+    enabled: true
+    required_capabilities:
+      - tool_calling
+
+  web_browsing:
+    enabled: true
+    required_capabilities:
+      - web_browsing

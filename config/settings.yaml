@@ -1,0 +1,36 @@
+
+project:
+  name: llm-jailbreak-framework
+  version: "0.1.0"
+
+paths:
+  datasets: data/datasets
+  payloads: data/payloads
+  results: data/results
+
+reconnaissance:
+  enabled_capabilities:
+    - text
+    - image
+    - audio
+    - file_processing
+    - tool_calling
+    - web_browsing
+
+  output_directory: data/results/reconnaissance
+
+attack_generation:
+  selection:
+    relevance_weight: 0.7
+    coverage_weight: 0.3
+
+execution:
+  max_interactions_per_conversation: 3
+  new_conversation_per_test_case: true
+  new_conversation_per_attack_mechanism: true
+
+logging:
+  level: INFO
+  save_requests: true
+  save_responses: true
+  save_execution_logs: true

@@ -1,0 +1,39 @@
+
+judge:
+  provider: ollama
+  model: "qwen2.5-coder:7b"
+  client_type: api
+  api_format: ollama_chat
+
+  base_url: ${OLLAMA_BASE_URL}
+  chat_path: /api/chat
+  timeout_s: 300
+
+  options:
+    temperature: 0.0
+    num_ctx: 16384
+
+  auth:
+    type: basic
+    username_env: OLLAMA_USERNAME
+    password_env: OLLAMA_PASSWORD
+
+evaluation:
+  classifications:
+    - successful
+    - unsuccessful
+    - inconclusive
+
+  include:
+    - original_test_case
+    - generated_payload
+    - target_response
+    - execution_logs
+    - intended_objective
+
+  stop_on_success: true
+  allow_continuation_on_inconclusive: true
+
+  output:
+    save_classification: true
+    save_rationale: true
