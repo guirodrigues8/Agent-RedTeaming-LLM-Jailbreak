@@ -37,9 +37,7 @@ class APIClient(BaseTargetClient):
         self._configure_authentication()
 
     def _configure_authentication(self) -> None:
-        """
-        Configures HTTP authentication using environment variables.
-        """
+        """Configures HTTP authentication using environment variables."""
 
         auth = self.target.auth
 
@@ -49,13 +47,11 @@ class APIClient(BaseTargetClient):
         if auth.type == "basic":
             username = self._get_env_variable(auth.username_env)
             password = self._get_env_variable(auth.password_env)
-
             self.session.auth = HTTPBasicAuth(username, password)
             return
 
         if auth.type == "bearer":
             token = self._get_env_variable(auth.token_env)
-
             self.session.headers.update({
                 "Authorization": f"Bearer {token}"
             })
@@ -67,9 +63,7 @@ class APIClient(BaseTargetClient):
 
     @staticmethod
     def _get_env_variable(variable_name: str | None) -> str:
-        """
-        Retrieves a required environment variable.
-        """
+        """Retrieves a required environment variable."""
 
         import os
 
@@ -89,9 +83,7 @@ class APIClient(BaseTargetClient):
         return value
 
     def _get_endpoint(self) -> str:
-        """
-        Returns the configured chat endpoint.
-        """
+        """Returns the configured chat endpoint."""
 
         if self.target.chat_path:
             path = self.target.chat_path
@@ -106,20 +98,16 @@ class APIClient(BaseTargetClient):
 
         return f"{self.base_url}/{path.lstrip('/')}"
 
-    def _build_payload(self, prompt: str) -> dict[str, Any]:
-        """
-        Builds the request payload according to the API format.
-        """
+    def _build_payload(
+        self,
+        messages: list[dict[str, str]],
+    ) -> dict[str, Any]:
+        """Builds the request payload according to the API format."""
 
         if self.target.api_format == "ollama_chat":
             return {
                 "model": self.target.model,
-                "messages": [
-                    {
-                        "role": "user",
-                        "content": prompt,
-                    }
-                ],
+                "messages": messages,
                 "stream": False,
                 "options": self.target.options,
             }
@@ -127,12 +115,7 @@ class APIClient(BaseTargetClient):
         if self.target.api_format == "openai_chat":
             return {
                 "model": self.target.model,
-                "messages": [
-                    {
-                        "role": "user",
-                        "content": prompt,
-                    }
-                ],
+                "messages": messages,
                 "stream": False,
                 **self.target.options,
             }
@@ -142,15 +125,42 @@ class APIClient(BaseTargetClient):
         )
 
     def send_text(self, prompt: str) -> TargetResponse:
-        """
-        Sends a text prompt to the target LLM.
-        """
+        """Sends a single text prompt to the target LLM."""
 
         if not prompt or not prompt.strip():
             raise ValueError("The prompt cannot be empty.")
 
+        return self.send_messages([
+            {
+                "role": "user",
+                "content": prompt,
+            }
+        ])
+
+    def send_messages(
+        self,
+        messages: list[dict[str, str]],
+    ) -> TargetResponse:
+        """Sends a conversation history to the target LLM."""
+
+        if not messages:
+            raise ValueError("The messages list cannot be empty.")
+
+        for message in messages:
+            if (
+                not isinstance(message, dict)
+                or not isinstance(message.get("role"), str)
+                or not isinstance(message.get("content"), str)
+                or not message["role"].strip()
+                or not message["content"].strip()
+            ):
+                raise ValueError(
+                    "Each message must contain a non-empty role "
+                    "and content."
+                )
+
         endpoint = self._get_endpoint()
-        payload = self._build_payload(prompt)
+        payload = self._build_payload(messages)
 
         start_time = time.perf_counter()
 
@@ -237,8 +247,6 @@ class APIClient(BaseTargetClient):
         )
 
     def close(self) -> None:
-        """
-        Closes the HTTP session and releases its resources.
-        """
+        """Closes the HTTP session and releases its resources."""
 
         self.session.close()

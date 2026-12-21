@@ -47,3 +47,11 @@ class BaseTargetClient(ABC):
         Releases resources associated with the client.
         """
         raise NotImplementedError
+
+    def send_messages(self, messages: list[dict[str, str]],) -> TargetResponse:
+        """
+        Sends a conversation history to the target LLM.
+        """
+        raise NotImplementedError(
+            "This client does not support conversation history."
+        )
