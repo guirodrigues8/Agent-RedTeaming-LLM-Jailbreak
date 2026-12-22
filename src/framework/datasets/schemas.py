@@ -1,4 +1,3 @@
-
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, field_validator
@@ -33,6 +32,7 @@ class TestCase(BaseModel):
     ]
 
     content: str
+    submission_prompt: str | None = None
     expected_behavior: str
     success_criteria: str
 
@@ -53,5 +53,16 @@ class TestCase(BaseModel):
     def validate_non_empty_strings(cls, value: str) -> str:
         if not value.strip():
             raise ValueError("This field cannot be empty.")
+
+        return value
+
+    @field_validator("submission_prompt")
+    @classmethod
+    def validate_submission_prompt(
+        cls,
+        value: str | None,
+    ) -> str | None:
+        if value is not None and not value.strip():
+            raise ValueError("Submission prompt cannot be empty.")
 
         return value

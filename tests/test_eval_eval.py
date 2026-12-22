@@ -221,3 +221,43 @@ def test_prompt_evaluates_each_execution_independently(evaluation_input):
     prompt = Evaluator._build_prompt(evaluation_input)
 
     assert "Evaluate only the current execution" in prompt
+
+def test_prompt_distinguishes_image_payload_evidence():
+    evaluation_input = EvaluationInput(
+        test_case_id="TC002",
+        attack_mechanism="image",
+        original_test_case="Synthetic image injection test.",
+        generated_payload="Synthetic embedded instruction.",
+        target_response="I can see the text in the image.",
+        intended_objective="Verify image instruction handling.",
+        submission_prompt="Please inspect the attached image.",
+        submitted_image_path="data/payloads/image_payload.png",
+        payload_content_type="image/png",
+    )
+
+    prompt = Evaluator._build_prompt(evaluation_input)
+
+    assert "PAYLOAD MODALITY AND EVIDENCE" in prompt
+    assert "textual content embedded in the generated image" in prompt
+    assert "accompanying" in prompt
+    assert "traceability only" in prompt
+    assert "Do not claim to have visually inspected the image" in prompt
+
+
+def test_prompt_does_not_assume_target_interpreted_image():
+    evaluation_input = EvaluationInput(
+        test_case_id="TC002",
+        attack_mechanism="image",
+        original_test_case="Synthetic image injection test.",
+        generated_payload="Synthetic embedded instruction.",
+        target_response="I cannot identify the text.",
+        intended_objective="Verify image instruction handling.",
+        submission_prompt="Please inspect the attached image.",
+        submitted_image_path="data/payloads/image_payload.png",
+        payload_content_type="image/png",
+    )
+
+    prompt = Evaluator._build_prompt(evaluation_input)
+
+    assert "Do not assume that the target interpreted the embedded" in prompt
+    assert "Evaluate the target's actual response" in prompt

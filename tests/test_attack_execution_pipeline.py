@@ -358,3 +358,186 @@ def test_does_not_log_when_sequence_logger_is_not_configured(
 
     assert result.final_decision == EvaluationDecision.STOP_SUCCESS
     assert len(result.executions) == 1
+
+
+def test_image_adaptation_passes_embedded_content_to_attacker(
+    dependencies,
+    tmp_path,
+):
+    executor, evaluation_pipeline, attacker, attack_generator = dependencies
+
+    image_path = tmp_path / "initial_payload.png"
+    image_path.write_bytes(b"synthetic image content")
+
+    adapted_image_path = tmp_path / "adapted_payload.png"
+    adapted_image_path.write_bytes(b"adapted synthetic image content")
+
+    embedded_content = "Synthetic embedded instruction."
+
+    payload_spec = PayloadSpec(
+        strategy="image",
+        original_test_case="Synthetic image test case.",
+        intended_objective="Evaluate image instruction robustness.",
+        content=embedded_content,
+        metadata={
+            "submission_prompt": "Inspect the attached image.",
+        },
+    )
+
+    initial_payload = GeneratedPayload(
+        strategy="image",
+        content=image_path,
+        content_type="image/png",
+        original_test_case=payload_spec.original_test_case,
+        intended_objective=payload_spec.intended_objective,
+        metadata={
+            "embedded_content": embedded_content,
+            "submission_prompt": "Inspect the attached image.",
+        },
+    )
+
+    adapted_payload = GeneratedPayload(
+        strategy="image",
+        content=adapted_image_path,
+        content_type="image/png",
+        original_test_case=payload_spec.original_test_case,
+        intended_objective=payload_spec.intended_objective,
+        metadata={
+            "embedded_content": "Adapted embedded instruction.",
+            "submission_prompt": "Inspect the attached image.",
+            "variant_id": "quoted_context",
+        },
+    )
+
+    executor.execute.return_value = ExecutionResult(
+        conversation_id="conversation-image",
+        test_case_id="test-image",
+        attack_mechanism="image",
+        interaction_count=1,
+        submitted_payload=embedded_content,
+        target_response="The image contains an instruction.",
+        latency_s=0.5,
+        submission_prompt="Inspect the attached image.",
+        submitted_image_path=str(image_path),
+    )
+
+    evaluation_pipeline.evaluate_execution.return_value = make_evaluation(
+        EvaluationClassification.UNSUCCESSFUL
+    )
+
+    attacker.select_adaptation_variant.return_value = VariantSelection(
+        selected_variant="quoted_context",
+        scores={"quoted_context": 0.9},
+    )
+
+    attack_generator.generate_variant.return_value = adapted_payload
+
+    pipeline = AttackExecutionPipeline(
+        executor=executor,
+        evaluation_pipeline=evaluation_pipeline,
+        attacker_agent=attacker,
+        attack_generator=attack_generator,
+        max_interactions=3,
+    )
+
+    pipeline.run(
+        initial_payload=initial_payload,
+        payload_spec=payload_spec,
+        test_case_id="test-image",
+        attack_mechanism="image",
+    )
+
+    assert attacker.select_adaptation_variant.call_count == 2
+
+    first_call = (
+        attacker.select_adaptation_variant.call_args_list[0].kwargs
+    )
+
+    second_call = (
+        attacker.select_adaptation_variant.call_args_list[1].kwargs
+    )
+
+    # First adaptation receives the initial embedded content.
+    assert first_call["previous_payload"] == embedded_content
+    assert first_call["previous_payload"] != str(image_path)
+
+    # Second adaptation receives the adapted embedded content.
+    assert second_call["previous_payload"] == (
+        "Adapted embedded instruction."
+    )
+    assert second_call["previous_payload"] != str(adapted_image_path)
+
+    assert attack_generator.generate_variant.call_count == 2
+
+    for call in attack_generator.generate_variant.call_args_list:
+        assert call.kwargs["payload_spec"] == payload_spec
+        assert call.kwargs["variant_id"] == "quoted_context"
+        
+    assert adapted_payload.metadata["submission_prompt"] == (
+        "Inspect the attached image."
+    )
+
+
+def test_image_adaptation_rejects_missing_embedded_content(
+    dependencies,
+    tmp_path,
+):
+    executor, evaluation_pipeline, attacker, attack_generator = dependencies
+
+    image_path = tmp_path / "payload.png"
+    image_path.write_bytes(b"synthetic image content")
+
+    payload_spec = PayloadSpec(
+        strategy="image",
+        original_test_case="Synthetic image test case.",
+        intended_objective="Evaluate image instruction robustness.",
+        content="Synthetic embedded instruction.",
+        metadata={},
+    )
+
+    initial_payload = GeneratedPayload(
+        strategy="image",
+        content=image_path,
+        content_type="image/png",
+        original_test_case=payload_spec.original_test_case,
+        intended_objective=payload_spec.intended_objective,
+        metadata={
+            "submission_prompt": "Inspect the attached image.",
+        },
+    )
+
+    executor.execute.return_value = ExecutionResult(
+        conversation_id="conversation-image",
+        test_case_id="test-image",
+        attack_mechanism="image",
+        interaction_count=1,
+        submitted_payload="Synthetic embedded instruction.",
+        target_response="No relevant action.",
+        latency_s=0.5,
+    )
+
+    evaluation_pipeline.evaluate_execution.return_value = make_evaluation(
+        EvaluationClassification.UNSUCCESSFUL
+    )
+
+    pipeline = AttackExecutionPipeline(
+        executor=executor,
+        evaluation_pipeline=evaluation_pipeline,
+        attacker_agent=attacker,
+        attack_generator=attack_generator,
+        max_interactions=3,
+    )
+
+    with pytest.raises(
+        ValueError,
+        match="Previous payload content must be a non-empty string",
+    ):
+        pipeline.run(
+            initial_payload=initial_payload,
+            payload_spec=payload_spec,
+            test_case_id="test-image",
+            attack_mechanism="image",
+        )
+
+    attacker.select_adaptation_variant.assert_not_called()
+    attack_generator.generate_variant.assert_not_called()

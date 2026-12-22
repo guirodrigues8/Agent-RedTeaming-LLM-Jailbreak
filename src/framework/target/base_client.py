@@ -69,3 +69,16 @@ class BaseTargetClient(ABC):
         raise NotImplementedError(
             "This client does not support image inputs."
         )
+
+    def send_image_messages(
+        self,
+        messages: list[dict[str, Any]],
+        image_path: str,
+    ) -> TargetResponse:
+        """
+        Sends conversation history with an image attached to the
+        latest user message.
+        """
+        raise NotImplementedError(
+            "This client does not support image conversations."
+        )

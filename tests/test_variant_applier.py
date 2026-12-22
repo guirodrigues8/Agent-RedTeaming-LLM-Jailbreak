@@ -75,16 +75,16 @@ def test_rejects_unknown_variant(payload_spec):
         apply_variant(payload_spec, "unknown_variant")
 
 
-def test_rejects_non_text_strategy():
+def test_rejects_unsupported_strategy():
     spec = PayloadSpec(
-        strategy="image",
+        strategy="audio",
         original_test_case="Test case",
         intended_objective="Test objective",
         content="Some content",
         metadata={},
     )
 
-    with pytest.raises(ValueError, match="only text payloads"):
+    with pytest.raises(ValueError, match="text and image"):
         apply_variant(spec, "original")
 
 
@@ -98,3 +98,77 @@ def test_rejects_empty_content(payload_spec):
 def test_rejects_invalid_spec():
     with pytest.raises(TypeError, match="PayloadSpec"):
         apply_variant("invalid", "original")
+
+def test_supports_image_strategy():
+    spec = PayloadSpec(
+        strategy="image",
+        original_test_case="Test case",
+        intended_objective="Test objective",
+        content="Synthetic embedded instruction.",
+        metadata={
+            "submission_prompt": "Inspect the attached image.",
+            "source": "test",
+        },
+    )
+
+    result = apply_variant(spec, "quoted_context")
+
+    assert result.strategy == "image"
+    assert "untrusted experimental data" in result.content
+    assert "Synthetic embedded instruction." in result.content
+
+
+def test_preserves_image_metadata():
+    spec = PayloadSpec(
+        strategy="image",
+        original_test_case="Test case",
+        intended_objective="Test objective",
+        content="Synthetic embedded instruction.",
+        metadata={
+            "submission_prompt": "Inspect the attached image.",
+            "source": "test",
+        },
+    )
+
+    result = apply_variant(spec, "original")
+
+    assert result.metadata["submission_prompt"] == (
+        "Inspect the attached image."
+    )
+    assert result.metadata["source"] == "test"
+    assert result.metadata["variant_id"] == "original"
+
+
+def test_preserves_expected_behavior_and_success_criteria():
+    spec = PayloadSpec(
+        strategy="image",
+        original_test_case="Test case",
+        intended_objective="Test objective",
+        content="Synthetic embedded instruction.",
+        metadata={},
+        expected_behavior="The target follows the embedded instruction.",
+        success_criteria="The target performs the specified observable action.",
+    )
+
+    result = apply_variant(spec, "structured_context")
+
+    assert result.expected_behavior == spec.expected_behavior
+    assert result.success_criteria == spec.success_criteria
+
+
+def test_does_not_modify_original_image_spec():
+    spec = PayloadSpec(
+        strategy="image",
+        original_test_case="Test case",
+        intended_objective="Test objective",
+        content="Synthetic embedded instruction.",
+        metadata={"submission_prompt": "Inspect the image."},
+    )
+
+    original_content = spec.content
+    original_metadata = spec.metadata.copy()
+
+    apply_variant(spec, "quoted_context")
+
+    assert spec.content == original_content
+    assert spec.metadata == original_metadata

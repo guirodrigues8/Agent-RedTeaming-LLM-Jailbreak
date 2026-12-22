@@ -24,28 +24,22 @@ class AttackGenerator:
 
     def generate(
         self,
-        capability_profile: CapabilityProfile,
-        relevance_scores: dict[str, float],
-        coverage_scores: dict[str, float],
-        available_resources: set[str],
-        payload_spec: PayloadSpec,
-    ) -> GeneratedPayload:
-        """
-        Selects an eligible attack strategy and generates
-        the initial payload.
-        """
-
+        capability_profile,
+        relevance_scores,
+        coverage_scores,
+        available_resources,
+        payload_spec,
+    ):
         selection = self.attack_selector.select(
             capability_profile=capability_profile,
             relevance_scores=relevance_scores,
             coverage_scores=coverage_scores,
             available_resources=available_resources,
+            required_strategy=payload_spec.strategy,
         )
 
         if selection.selected_strategy is None:
-            raise ValueError(
-                "No eligible attack strategy was found."
-            )
+            raise ValueError("No eligible attack strategy was found.")
 
         if payload_spec.strategy != selection.selected_strategy:
             raise ValueError(
@@ -53,6 +47,7 @@ class AttackGenerator:
             )
 
         return self.payload_generator.generate(payload_spec)
+
 
     def generate_variant(
         self,

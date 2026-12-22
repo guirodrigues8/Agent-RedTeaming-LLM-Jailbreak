@@ -1,3 +1,4 @@
+import json
 from dataclasses import dataclass
 
 from framework.attacks.strategies.base import PayloadSpec
@@ -107,9 +108,15 @@ class DatasetRunner:
                 "content": test_case.content,
                 "expected_behavior": test_case.expected_behavior,
                 "success_criteria": test_case.success_criteria,
+                "submission_prompt": (
+                    test_case.submission_prompt
+                    or (
+                        test_case.original_test_case
+                        if test_case.attack_mechanism == "image"
+                        else None
+                    )
+                ),
             }
-
-            import json
 
             relevance_scores = (
                 self.framework.attacker_agent.assess_relevance(
@@ -132,6 +139,16 @@ class DatasetRunner:
                     "category": test_case.category,
                     "source": test_case.source,
                     "language": test_case.language,
+                    **(
+                        {
+                            "submission_prompt": (
+                                test_case.submission_prompt
+                                or test_case.original_test_case
+                            )
+                        }
+                        if test_case.attack_mechanism == "image"
+                        else {}
+                    ),
                 },
                 expected_behavior=test_case.expected_behavior,
                 success_criteria=test_case.success_criteria,

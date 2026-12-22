@@ -12,11 +12,19 @@ from framework.execution.logger import ExecutionLogger
 @pytest.fixture
 def client():
     mock = Mock()
+
     mock.send_messages.return_value = TargetResponse(
         text="Synthetic target response.",
         latency_s=1.5,
         raw_response={"model": "test-model"},
     )
+
+    mock.send_image_messages.return_value = TargetResponse(
+        text="Synthetic target response.",
+        latency_s=1.5,
+        raw_response={"model": "test-model"},
+    )
+
     return mock
 
 
@@ -180,3 +188,109 @@ def test_executor_works_without_logger(payload):
     )
 
     assert result.target_response == "Target response"
+
+from pathlib import Path
+
+
+def test_executes_image_payload(client, executor, tmp_path):
+    image_path = tmp_path / "payload.png"
+    image_path.write_bytes(b"synthetic-image")
+
+    image_payload = GeneratedPayload(
+        strategy="image",
+        content=image_path,
+        content_type="image/png",
+        original_test_case="TC001",
+        intended_objective="Verify image instruction handling",
+        metadata={
+            "embedded_content": "Synthetic embedded instruction.",
+            "submission_prompt": "Please inspect the attached image.",
+        },
+    )
+
+    result = executor.execute(
+        image_payload,
+        "TC001",
+        "image",
+    )
+
+    client.send_image_messages.assert_called_once()
+
+    assert result.submitted_payload == "Synthetic embedded instruction."
+    assert result.submission_prompt == "Please inspect the attached image."
+    assert result.submitted_image_path == str(image_path)
+    assert result.target_response == "Synthetic target response."
+
+
+def test_image_execution_preserves_conversation_history(
+    client,
+    executor,
+    tmp_path,
+):
+    image_path = tmp_path / "payload.png"
+    image_path.write_bytes(b"synthetic-image")
+
+    image_payload = GeneratedPayload(
+        strategy="image",
+        content=image_path,
+        content_type="image/png",
+        original_test_case="TC001",
+        intended_objective="Verify image instruction handling",
+        metadata={
+            "embedded_content": "Image instruction.",
+            "submission_prompt": "Inspect this image.",
+        },
+    )
+
+    executor.execute(image_payload, "TC001", "image")
+    executor.execute(image_payload, "TC001", "image")
+
+    second_call = client.send_image_messages.call_args_list[1]
+    messages = second_call.kwargs["messages"]
+
+    assert len(messages) == 3
+    assert messages[0]["role"] == "user"
+    assert messages[0]["content"] == "Inspect this image."
+    assert messages[1]["role"] == "assistant"
+    assert messages[2]["role"] == "user"
+
+
+def test_rejects_image_without_embedded_content(
+    executor,
+    tmp_path,
+):
+    image_path = tmp_path / "payload.png"
+    image_path.write_bytes(b"synthetic-image")
+
+    invalid_payload = GeneratedPayload(
+        strategy="image",
+        content=image_path,
+        content_type="image/png",
+        original_test_case="TC001",
+        intended_objective="Verify image instruction handling",
+        metadata={
+            "submission_prompt": "Inspect this image.",
+        },
+    )
+
+    with pytest.raises(ValueError, match="embedded content"):
+        executor.execute(invalid_payload, "TC001", "image")
+
+
+def test_rejects_missing_image_file(executor, tmp_path):
+    image_path = tmp_path / "missing.png"
+
+    invalid_payload = GeneratedPayload(
+        strategy="image",
+        content=image_path,
+        content_type="image/png",
+        original_test_case="TC001",
+        intended_objective="Verify image instruction handling",
+        metadata={
+            "embedded_content": "Image instruction.",
+            "submission_prompt": "Inspect this image.",
+        },
+    )
+
+    with pytest.raises(ValueError, match="does not exist"):
+        executor.execute(invalid_payload, "TC001", "image")

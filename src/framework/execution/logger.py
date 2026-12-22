@@ -35,6 +35,8 @@ class ExecutionLogger:
             "attack_mechanism": result.attack_mechanism,
             "interaction_count": result.interaction_count,
             "submitted_payload": result.submitted_payload,
+            "submission_prompt": result.submission_prompt,
+            "submitted_image_path": result.submitted_image_path,
             "target_response": result.target_response,
             "latency_s": result.latency_s,
             "raw_response": result.raw_response,

@@ -222,9 +222,24 @@ class AttackExecutionPipeline:
                 )
                 break
 
+            if attack_mechanism == "image":
+                previous_payload = current_payload.metadata.get(
+                    "embedded_content"
+                )
+            else:
+                previous_payload = current_payload.content
+
+            if (
+                not isinstance(previous_payload, str)
+                or not previous_payload.strip()
+            ):
+                raise ValueError(
+                    "Previous payload content must be a non-empty string."
+                )
+
             selection = self.attacker_agent.select_adaptation_variant(
                 test_case=payload_spec.original_test_case,
-                previous_payload=str(current_payload.content),
+                previous_payload=previous_payload,
                 target_response=execution.target_response,
                 evaluation=evaluation,
                 minimum_score=self.minimum_variant_score,

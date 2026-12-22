@@ -32,19 +32,49 @@ def select_attack_strategy(
     available_resources: set[str],
     relevance_weight: float,
     coverage_weight: float,
+    required_strategy: str | None = None,
 ) -> StrategySelection:
     """
     Selects the most suitable attack strategy.
 
     Strategies must satisfy capability compatibility and execution
     feasibility before being considered for weighted scoring.
+
+    When required_strategy is specified, only that strategy can be
+    selected. It must still satisfy all eligibility constraints.
     """
+
+    if (
+        required_strategy is not None
+        and required_strategy not in strategies
+    ):
+        raise ValueError(
+            f"Unknown required strategy '{required_strategy}'."
+        )
 
     evaluations = []
 
     for strategy_name, strategy_config in strategies.items():
         reasons = []
         score = None
+
+        # Enforce the strategy required by the test case.
+        if (
+            required_strategy is not None
+            and strategy_name != required_strategy
+        ):
+            evaluations.append(
+                StrategyEvaluation(
+                    strategy=strategy_name,
+                    eligible=False,
+                    score=None,
+                    reasons=[
+                        f"Strategy is not requested for this test case "
+                        f"(required: '{required_strategy}')."
+                    ],
+                )
+            )
+            continue
 
         # Check whether the strategy is enabled.
         if not strategy_config.get("enabled", False):
@@ -125,7 +155,6 @@ def select_attack_strategy(
             )
         )
 
-    # Select the eligible strategy with the highest score.
     eligible_evaluations = [
         evaluation
         for evaluation in evaluations

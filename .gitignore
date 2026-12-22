@@ -2,3 +2,4 @@
 /.env
 .venv
 **/__pycache__/
+**/llm_jailbreak_framework.egg-info/

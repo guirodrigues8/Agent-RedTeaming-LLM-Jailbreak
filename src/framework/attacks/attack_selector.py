@@ -28,6 +28,7 @@ class AttackSelector:
         relevance_scores: Mapping[str, float],
         coverage_scores: Mapping[str, float],
         available_resources: set[str],
+        required_strategy: str | None = None,
     ) -> StrategySelection:
         selection_config = self.config["selection"]
         criteria = selection_config["scoring"]["criteria"]
@@ -43,4 +44,5 @@ class AttackSelector:
             available_resources=available_resources,
             relevance_weight=relevance_weight,
             coverage_weight=coverage_weight,
+            required_strategy=required_strategy,
         )

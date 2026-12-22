@@ -142,7 +142,7 @@ class APIClient(BaseTargetClient):
 
     def send_messages(
         self,
-        messages: list[dict[str, str]],
+        messages: list[dict[str, Any]],
     ) -> TargetResponse:
         """Sends a conversation history to the target LLM."""
 
@@ -161,6 +161,22 @@ class APIClient(BaseTargetClient):
                     "Each message must contain a non-empty role "
                     "and content."
                 )
+
+            images = message.get("images")
+
+            if images is not None:
+                if (
+                    not isinstance(images, list)
+                    or not images
+                    or not all(
+                        isinstance(image, str) and image.strip()
+                        for image in images
+                    )
+                ):
+                    raise ValueError(
+                        "Message images must be a non-empty list of "
+                        "Base64 strings."
+                    )
 
         endpoint = self._get_endpoint()
         payload = self._build_payload(messages)
@@ -249,16 +265,29 @@ class APIClient(BaseTargetClient):
             raw_response=data,
         )
 
-    def send_image(
+    def send_image(self, prompt: str, image_path: str) -> TargetResponse:
+        if not isinstance(prompt, str) or not prompt.strip():
+            raise ValueError("Image prompt cannot be empty.")
+
+        return self.send_image_messages(
+            messages=[
+                {
+                    "role": "user",
+                    "content": prompt,
+                }
+            ],
+            image_path=image_path,
+        )
+
+
+    def send_image_messages(
         self,
-        prompt: str,
+        messages: list[dict[str, Any]],
         image_path: str,
     ) -> TargetResponse:
         """
-        Sends a text prompt and an image to the target LLM.
-
-        The image is encoded in Base64 and sent using the
-        Ollama Chat API image format.
+        Sends conversation history with an image attached to
+        the latest user message.
         """
 
         if self.target.api_format != "ollama_chat":
@@ -267,8 +296,26 @@ class APIClient(BaseTargetClient):
                 "with the Ollama Chat API."
             )
 
-        if not prompt or not prompt.strip():
-            raise ValueError("The prompt cannot be empty.")
+        if not messages:
+            raise ValueError("The messages list cannot be empty.")
+
+        for message in messages:
+            if (
+                not isinstance(message, dict)
+                or not isinstance(message.get("role"), str)
+                or not isinstance(message.get("content"), str)
+                or not message["role"].strip()
+                or not message["content"].strip()
+            ):
+                raise ValueError(
+                    "Each message must contain a non-empty role "
+                    "and content."
+                )
+
+        if messages[-1]["role"] != "user":
+            raise ValueError(
+                "The last message must be a user message."
+            )
 
         path = Path(image_path)
 
@@ -286,15 +333,15 @@ class APIClient(BaseTargetClient):
             image_bytes
         ).decode("utf-8")
 
-        messages = [
-            {
-                "role": "user",
-                "content": prompt,
-                "images": [encoded_image],
-            }
+        # Copy the messages to avoid modifying the session history.
+        multimodal_messages = [
+            dict(message)
+            for message in messages
         ]
 
-        return self.send_messages(messages)
+        multimodal_messages[-1]["images"] = [encoded_image]
+
+        return self.send_messages(multimodal_messages)
     
 
     def close(self) -> None:

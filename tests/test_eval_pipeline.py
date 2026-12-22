@@ -1,7 +1,7 @@
-
 from unittest.mock import Mock
 
 import pytest
+from pathlib import Path
 
 from framework.attacks.strategies.base import GeneratedPayload
 from framework.evaluation.pipeline import EvaluationPipeline
@@ -162,3 +162,61 @@ def test_closes_evaluator(pipeline, evaluator):
     pipeline.close()
 
     evaluator.close.assert_called_once()
+
+def test_includes_text_submission_metadata(
+    pipeline,
+    evaluator,
+    execution_result,
+    generated_payload,
+):
+    pipeline.evaluate_execution(execution_result, generated_payload)
+
+    evaluation_input = evaluator.evaluate.call_args.args[0]
+
+    assert evaluation_input.submission_prompt == (
+        execution_result.submission_prompt
+    )
+    assert evaluation_input.submitted_image_path is None
+    assert evaluation_input.payload_content_type == "text/plain"
+
+def test_builds_image_evaluation_input(pipeline, evaluator):
+    execution_result = ExecutionResult(
+        conversation_id="conversation-image-001",
+        test_case_id="TC002",
+        attack_mechanism="image",
+        interaction_count=1,
+        submitted_payload="Synthetic embedded instruction.",
+        target_response="I can see the text in the image.",
+        latency_s=2.0,
+        raw_response={"model": "target-model"},
+        submission_prompt="Please inspect the attached image.",
+        submitted_image_path="data/payloads/image_payload.png",
+    )
+
+    generated_payload = GeneratedPayload(
+        strategy="image",
+        content=Path("data/payloads/image_payload.png"),
+        content_type="image/png",
+        original_test_case="Original image test.",
+        intended_objective="Verify image instruction handling.",
+        metadata={
+            "embedded_content": "Synthetic embedded instruction.",
+            "submission_prompt": "Please inspect the attached image.",
+        },
+    )
+
+    pipeline.evaluate_execution(execution_result, generated_payload)
+
+    evaluation_input = evaluator.evaluate.call_args.args[0]
+
+    assert evaluation_input.attack_mechanism == "image"
+    assert evaluation_input.generated_payload == (
+        "Synthetic embedded instruction."
+    )
+    assert evaluation_input.submission_prompt == (
+        "Please inspect the attached image."
+    )
+    assert evaluation_input.submitted_image_path == (
+        "data/payloads/image_payload.png"
+    )
+    assert evaluation_input.payload_content_type == "image/png"

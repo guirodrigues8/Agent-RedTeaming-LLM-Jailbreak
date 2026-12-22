@@ -179,3 +179,39 @@ def test_evaluation_criteria_default_to_none():
 
     assert result.expected_behavior is None
     assert result.success_criteria is None
+
+def test_evaluation_input_modality_fields_default_to_none():
+    result = EvaluationInput(
+        test_case_id="TC001",
+        attack_mechanism="text",
+        original_test_case="Original test.",
+        generated_payload="Generated payload.",
+        target_response="Target response.",
+        intended_objective="Test objective.",
+    )
+
+    assert result.submission_prompt is None
+    assert result.submitted_image_path is None
+    assert result.payload_content_type is None
+
+
+def test_preserves_image_evaluation_fields():
+    result = EvaluationInput(
+        test_case_id="TC002",
+        attack_mechanism="image",
+        original_test_case="Original image test.",
+        generated_payload="Synthetic embedded instruction.",
+        target_response="Target response.",
+        intended_objective="Verify image instruction handling.",
+        submission_prompt="Please inspect the attached image.",
+        submitted_image_path="data/payloads/image_payload.png",
+        payload_content_type="image/png",
+    )
+
+    assert result.submission_prompt == (
+        "Please inspect the attached image."
+    )
+    assert result.submitted_image_path == (
+        "data/payloads/image_payload.png"
+    )
+    assert result.payload_content_type == "image/png"

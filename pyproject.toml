@@ -13,7 +13,8 @@ dependencies = [
     "requests>=2.31",
     "PyYAML>=6.0",
     "python-dotenv>=1.0",
-    "pydantic>=2.5"
+    "pydantic>=2.5",
+    "Pillow>=10.0"
 ]
 
 [project.optional-dependencies]

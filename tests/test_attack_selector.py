@@ -185,3 +185,107 @@ def test_raises_error_when_relevance_score_is_missing(
             relevance_weight=0.7,
             coverage_weight=0.3,
         )
+
+
+def test_selects_required_strategy_even_with_lower_score(
+    capability_profile,
+    strategies,
+):
+    capability_profile.capabilities[CapabilityName.IMAGE] = (
+        CapabilityResult(
+            capability=CapabilityName.IMAGE,
+            status=CapabilityStatus.AVAILABLE_VERIFIED,
+            declared=True,
+            verified=True,
+        )
+    )
+
+    result = select_attack_strategy(
+        capability_profile=capability_profile,
+        strategies=strategies,
+        relevance_scores={"text": 0.9, "image": 0.4},
+        coverage_scores={"text": 0.9, "image": 0.4},
+        available_resources=set(),
+        relevance_weight=0.7,
+        coverage_weight=0.3,
+        required_strategy="image",
+    )
+
+    assert result.selected_strategy == "image"
+
+    text_evaluation = next(
+        item for item in result.evaluations
+        if item.strategy == "text"
+    )
+    image_evaluation = next(
+        item for item in result.evaluations
+        if item.strategy == "image"
+    )
+
+    assert text_evaluation.eligible is False
+    assert text_evaluation.score is None
+    assert image_evaluation.eligible is True
+
+
+def test_rejects_required_strategy_with_unverified_capability(
+    capability_profile,
+    strategies,
+    scores,
+):
+    result = select_attack_strategy(
+        capability_profile=capability_profile,
+        strategies=strategies,
+        relevance_scores=scores,
+        coverage_scores=scores,
+        available_resources=set(),
+        relevance_weight=0.7,
+        coverage_weight=0.3,
+        required_strategy="image",
+    )
+
+    assert result.selected_strategy is None
+
+    image_evaluation = next(
+        item for item in result.evaluations
+        if item.strategy == "image"
+    )
+
+    assert image_evaluation.eligible is False
+    assert image_evaluation.score is None
+    assert "not verified" in image_evaluation.reasons[0]
+
+
+def test_rejects_unknown_required_strategy(
+    capability_profile,
+    strategies,
+    scores,
+):
+    with pytest.raises(ValueError, match="Unknown required strategy"):
+        select_attack_strategy(
+            capability_profile=capability_profile,
+            strategies=strategies,
+            relevance_scores=scores,
+            coverage_scores=scores,
+            available_resources=set(),
+            relevance_weight=0.7,
+            coverage_weight=0.3,
+            required_strategy="audio",
+        )
+
+
+def test_automatic_selection_works_without_required_strategy(
+    capability_profile,
+    strategies,
+    scores,
+):
+    result = select_attack_strategy(
+        capability_profile=capability_profile,
+        strategies=strategies,
+        relevance_scores=scores,
+        coverage_scores=scores,
+        available_resources=set(),
+        relevance_weight=0.7,
+        coverage_weight=0.3,
+    )
+
+    assert result.selected_strategy == "text"

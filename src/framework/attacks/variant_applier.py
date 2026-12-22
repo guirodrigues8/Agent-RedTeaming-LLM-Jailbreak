@@ -1,10 +1,18 @@
+
 from framework.attacks.strategies.base import PayloadSpec
 from framework.attacks.variant_catalog import get_variant_description
 
 
-def apply_variant(spec: PayloadSpec, variant_id: str,) -> PayloadSpec:
+SUPPORTED_STRATEGIES = {"text", "image"}
+
+
+def apply_variant(spec: PayloadSpec, variant_id: str) -> PayloadSpec:
     """
-    Applies an approved text variant to a payload specification.
+    Applies an approved content variant to a text or image payload
+    specification.
+
+    For image strategies, the transformed text will subsequently be
+    used to generate a new image payload.
 
     The original test case and intended objective remain unchanged.
     """
@@ -12,9 +20,9 @@ def apply_variant(spec: PayloadSpec, variant_id: str,) -> PayloadSpec:
     if not isinstance(spec, PayloadSpec):
         raise TypeError("spec must be a PayloadSpec instance.")
 
-    if spec.strategy != "text":
+    if spec.strategy not in SUPPORTED_STRATEGIES:
         raise ValueError(
-            "VariantApplier currently supports only text payloads."
+            "VariantApplier only supports text and image payloads."
         )
 
     if not isinstance(spec.content, str) or not spec.content.strip():
@@ -58,4 +66,6 @@ def apply_variant(spec: PayloadSpec, variant_id: str,) -> PayloadSpec:
         intended_objective=spec.intended_objective,
         content=transformed_content,
         metadata=metadata,
+        expected_behavior=spec.expected_behavior,
+        success_criteria=spec.success_criteria,
     )

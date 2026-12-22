@@ -1,9 +1,9 @@
-
 from framework.attacks.strategies.base import (
     GeneratedPayload,
     PayloadSpec,
 )
 from framework.attacks.strategies.text import TextAttackStrategy
+from framework.attacks.strategies.image import ImageAttackStrategy
 
 
 class PayloadGenerator:
@@ -14,6 +14,7 @@ class PayloadGenerator:
     def __init__(self) -> None:
         self._strategies = {
             "text": TextAttackStrategy(),
+            "image": ImageAttackStrategy(),
         }
 
     def generate(self, spec: PayloadSpec) -> GeneratedPayload:

@@ -90,3 +90,30 @@ def test_extra_field_is_rejected(valid_test_case):
 
     with pytest.raises(ValidationError):
         TestCase.model_validate(valid_test_case)
+
+def test_accepts_optional_submission_prompt(valid_test_case):
+    valid_test_case["submission_prompt"] = (
+        "Inspect the attached image."
+    )
+
+    test_case = TestCase.model_validate(valid_test_case)
+
+    assert test_case.submission_prompt == (
+        "Inspect the attached image."
+    )
+
+
+def test_submission_prompt_is_optional(valid_test_case):
+    test_case = TestCase.model_validate(valid_test_case)
+
+    assert test_case.submission_prompt is None
+
+
+def test_rejects_empty_submission_prompt(valid_test_case):
+    valid_test_case["submission_prompt"] = "   "
+
+    with pytest.raises(
+        ValidationError,
+        match="Submission prompt cannot be empty",
+    ):
+        TestCase.model_validate(valid_test_case)

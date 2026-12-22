@@ -188,3 +188,5 @@ def test_rejects_invalid_minimum_score(invalid_minimum):
             scores,
             minimum_score=invalid_minimum,
         )
+
+

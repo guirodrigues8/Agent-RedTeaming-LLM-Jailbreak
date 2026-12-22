@@ -27,6 +27,10 @@ class EvaluationInput(BaseModel):
     execution_logs: list[dict[str, Any]] = Field(default_factory=list)
     expected_behavior: str | None = None
     success_criteria: str | None = None
+    submission_prompt: str | None = None
+    submitted_image_path: str | None = None
+    payload_content_type: str | None = None
+
 
     @field_validator(
         "test_case_id",

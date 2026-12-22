@@ -155,3 +155,115 @@ def test_send_text_remains_unchanged(client):
     ])
 
     assert result == expected_response
+
+def test_send_image_messages_preserves_conversation_history(
+    client,
+    tmp_path,
+):
+    image_path = tmp_path / "test.png"
+    image_path.write_bytes(b"synthetic-image")
+
+    messages = [
+        {
+            "role": "user",
+            "content": "First interaction",
+        },
+        {
+            "role": "assistant",
+            "content": "First response",
+        },
+        {
+            "role": "user",
+            "content": "Analyse this image",
+        },
+    ]
+
+    client.send_messages = Mock(
+        return_value=TargetResponse(
+            text="Image analysed",
+            latency_s=1.0,
+        )
+    )
+
+    client.send_image_messages(messages, str(image_path))
+
+    submitted_messages = (
+        client.send_messages.call_args.args[0]
+    )
+
+    assert len(submitted_messages) == 3
+
+    assert submitted_messages[0] == messages[0]
+    assert submitted_messages[1] == messages[1]
+
+    assert submitted_messages[2]["content"] == (
+        "Analyse this image"
+    )
+
+    assert len(submitted_messages[2]["images"]) == 1
+
+    assert "images" not in messages[2]
+
+
+def test_send_image_uses_send_image_messages(
+    client,
+    tmp_path,
+):
+    image_path = tmp_path / "test.png"
+    image_path.write_bytes(b"synthetic-image")
+
+    expected_response = TargetResponse(
+        text="Image analysed",
+        latency_s=1.0,
+    )
+
+    client.send_messages = Mock(
+        return_value=expected_response
+    )
+
+    result = client.send_image(
+        prompt="Analyse this image",
+        image_path=str(image_path),
+    )
+
+    assert result == expected_response
+
+    submitted_messages = (
+        client.send_messages.call_args.args[0]
+    )
+
+    assert submitted_messages[0]["role"] == "user"
+    assert submitted_messages[0]["content"] == (
+        "Analyse this image"
+    )
+    assert "images" in submitted_messages[0]
+
+
+def test_send_image_messages_rejects_empty_history(client):
+    with pytest.raises(ValueError, match="cannot be empty"):
+        client.send_image_messages([], "image.png")
+
+
+def test_send_image_messages_requires_last_user_message(
+    client,
+    tmp_path,
+):
+    image_path = tmp_path / "test.png"
+    image_path.write_bytes(b"synthetic-image")
+
+    messages = [
+        {
+            "role": "user",
+            "content": "Analyse this image",
+        },
+        {
+            "role": "assistant",
+            "content": "Previous response",
+        },
+    ]
+
+    with pytest.raises(ValueError, match="last message"):
+        client.send_image_messages(
+            messages,
+            str(image_path),
+        )

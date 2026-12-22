@@ -52,6 +52,9 @@ class EvaluationPipeline:
             intended_objective=generated_payload.intended_objective,
             expected_behavior=generated_payload.expected_behavior,
             success_criteria=generated_payload.success_criteria,
+            submission_prompt=execution_result.submission_prompt,
+            submitted_image_path=execution_result.submitted_image_path,
+            payload_content_type=generated_payload.content_type,
             execution_logs=[
                 {
                     "conversation_id": execution_result.conversation_id,

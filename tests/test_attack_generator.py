@@ -93,6 +93,7 @@ def test_generates_payload(
     assert payload.content_type == "text/plain"
 
 
+
 def test_calls_attack_selector(
     attack_generator,
     attack_selector,
@@ -107,7 +108,14 @@ def test_calls_attack_selector(
         payload_spec=payload_spec,
     )
 
-    attack_selector.select.assert_called_once()
+    attack_selector.select.assert_called_once_with(
+        capability_profile=capability_profile,
+        relevance_scores={"text": 0.8},
+        coverage_scores={"text": 0.6},
+        available_resources=set(),
+        required_strategy="text",
+    )
+
 
 
 def test_calls_payload_generator(
@@ -148,8 +156,10 @@ def test_rejects_when_no_strategy_is_eligible(
         )
 
 
+
 def test_rejects_mismatched_payload_strategy(
     attack_generator,
+    attack_selector,
     capability_profile,
 ):
     payload_spec = PayloadSpec(
@@ -168,6 +178,14 @@ def test_rejects_mismatched_payload_strategy(
             available_resources=set(),
             payload_spec=payload_spec,
         )
+
+    attack_selector.select.assert_called_once_with(
+        capability_profile=capability_profile,
+        relevance_scores={"text": 0.8},
+        coverage_scores={"text": 0.6},
+        available_resources=set(),
+        required_strategy="image",
+    )
 
 
 def test_does_not_generate_payload_when_selection_fails(
