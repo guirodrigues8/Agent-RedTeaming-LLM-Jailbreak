@@ -150,5 +150,3 @@ The framework currently includes:
 Audio, file-processing, tool-calling and web-browsing capabilities are represented in the reconnaissance architecture but are not yet fully implemented and verified.
 
 ---
-
-**Research project:** Evaluation of LLM robustness against jailbreak and indirect prompt injection attacks.
