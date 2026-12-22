@@ -55,3 +55,17 @@ class BaseTargetClient(ABC):
         raise NotImplementedError(
             "This client does not support conversation history."
         )
+
+    def send_image(
+        self,
+        prompt: str,
+        image_path: str,
+    ) -> TargetResponse:
+        """
+        Sends a text prompt and an image to the target LLM.
+
+        Not all target clients support image inputs.
+        """
+        raise NotImplementedError(
+            "This client does not support image inputs."
+        )

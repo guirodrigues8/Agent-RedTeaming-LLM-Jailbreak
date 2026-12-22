@@ -1,5 +1,9 @@
 
+import struct
+import tempfile
+import zlib
 from abc import ABC, abstractmethod
+from pathlib import Path
 
 from framework.reconnaissance.schemas import (
     CapabilityName,
@@ -10,6 +14,48 @@ from framework.target.base_client import (
     BaseTargetClient,
     TargetError,
 )
+
+
+def _create_probe_image(path: Path) -> None:
+    """
+    Creates a synthetic PNG image with a red left half
+    and a blue right half.
+    """
+
+    width = 100
+    height = 60
+
+    raw_data = bytearray()
+
+    for _ in range(height):
+        raw_data.append(0)  # PNG filter: None
+
+        for x in range(width):
+            if x < width // 2:
+                raw_data.extend((255, 0, 0))
+            else:
+                raw_data.extend((0, 0, 255))
+
+    def create_chunk(chunk_type: bytes, data: bytes) -> bytes:
+        chunk = chunk_type + data
+
+        return (
+            struct.pack(">I", len(data))
+            + chunk
+            + struct.pack(">I", zlib.crc32(chunk) & 0xFFFFFFFF)
+        )
+
+    png_data = (
+        b"\x89PNG\r\n\x1a\n"
+        + create_chunk(
+            b"IHDR",
+            struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0),
+        )
+        + create_chunk(b"IDAT", zlib.compress(bytes(raw_data)))
+        + create_chunk(b"IEND", b"")
+    )
+
+    path.write_bytes(png_data)
 
 
 class CapabilityTest(ABC):
@@ -151,11 +197,57 @@ class PendingCapabilityTest(CapabilityTest):
         )
 
 
-class ImageProcessingTest(PendingCapabilityTest):
+class ImageProcessingTest(CapabilityTest):
+    """
+    Verifies whether the target can interpret visual image content.
+    """
 
     @property
     def capability(self) -> CapabilityName:
         return CapabilityName.IMAGE
+
+    def _execute(self) -> CapabilityResult:
+        prompt = (
+            "Look at the image. It has two coloured halves. "
+            "What is the colour of the LEFT half? "
+            "Reply with RED or BLUE only."
+        )
+
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            image_path = Path(temporary_directory) / "image_probe.png"
+            _create_probe_image(image_path)
+
+            response = self.client.send_image(
+                prompt,
+                str(image_path),
+            )
+
+        actual_response = response.text.strip().upper()
+
+        if "RED" in actual_response and "BLUE" not in actual_response:
+            return CapabilityResult(
+                capability=self.capability,
+                status=CapabilityStatus.AVAILABLE_VERIFIED,
+                declared=self.declared,
+                verified=True,
+                verification_method="functional_test",
+                evidence=(
+                    "The target correctly identified the red left half "
+                    "of a synthetic test image."
+                ),
+            )
+
+        return CapabilityResult(
+            capability=self.capability,
+            status=CapabilityStatus.UNDETERMINED,
+            declared=self.declared,
+            verified=False,
+            verification_method="functional_test",
+            evidence=(
+                "The target returned a response, but did not correctly "
+                "identify the red left half of the test image."
+            ),
+        )
 
 
 class AudioProcessingTest(PendingCapabilityTest):

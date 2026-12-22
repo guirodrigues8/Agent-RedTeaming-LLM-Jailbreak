@@ -26,6 +26,32 @@ targets:
       file_processing: null
       tool_calling: null
       web_browsing: null
+  
+  "qwen3.8:27b":
+    provider: ollama
+    model: "qwen3.8:27b"
+    client_type: api
+    api_format: ollama_chat
+    base_url: ${OLLAMA_BASE_URL}
+    chat_path: /api/chat
+    timeout_s: 600
+
+    options:
+      temperature: 0.2
+      num_ctx: 16384
+
+    auth:
+      type: basic
+      username_env: OLLAMA_USERNAME
+      password_env: OLLAMA_PASSWORD
+      
+    declared_capabilities:
+      text: true
+      image: true
+      audio: null
+      file_processing: null
+      tool_calling: null
+      web_browsing: null
 
 attackers:
   default:

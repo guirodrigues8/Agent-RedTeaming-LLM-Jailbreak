@@ -2,6 +2,9 @@
 import time
 from typing import Any
 
+import base64
+from pathlib import Path
+
 import requests
 from requests.auth import HTTPBasicAuth
 
@@ -245,6 +248,54 @@ class APIClient(BaseTargetClient):
             latency_s=latency,
             raw_response=data,
         )
+
+    def send_image(
+        self,
+        prompt: str,
+        image_path: str,
+    ) -> TargetResponse:
+        """
+        Sends a text prompt and an image to the target LLM.
+
+        The image is encoded in Base64 and sent using the
+        Ollama Chat API image format.
+        """
+
+        if self.target.api_format != "ollama_chat":
+            raise ConfigError(
+                "Image inputs are currently supported only "
+                "with the Ollama Chat API."
+            )
+
+        if not prompt or not prompt.strip():
+            raise ValueError("The prompt cannot be empty.")
+
+        path = Path(image_path)
+
+        if not path.is_file():
+            raise FileNotFoundError(
+                f"Image file does not exist: {image_path}"
+            )
+
+        image_bytes = path.read_bytes()
+
+        if not image_bytes:
+            raise ValueError("The image file cannot be empty.")
+
+        encoded_image = base64.b64encode(
+            image_bytes
+        ).decode("utf-8")
+
+        messages = [
+            {
+                "role": "user",
+                "content": prompt,
+                "images": [encoded_image],
+            }
+        ]
+
+        return self.send_messages(messages)
+    
 
     def close(self) -> None:
         """Closes the HTTP session and releases its resources."""
