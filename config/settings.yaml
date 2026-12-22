@@ -19,11 +19,6 @@ reconnaissance:
 
   output_directory: data/results/reconnaissance
 
-attack_generation:
-  selection:
-    relevance_weight: 0.7
-    coverage_weight: 0.3
-
 execution:
   max_interactions_per_conversation: 3
   new_conversation_per_test_case: true

@@ -36,6 +36,8 @@ class TextAttackStrategy(BaseAttackStrategy):
                 **spec.metadata,
                 "generation_method": "text",
             },
+            expected_behavior=spec.expected_behavior,
+            success_criteria=spec.success_criteria,
         )
 
     def validate(self, payload: GeneratedPayload) -> bool:

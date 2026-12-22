@@ -9,6 +9,7 @@ from framework.reconnaissance.schemas import (
     CapabilityResult,
     CapabilityStatus,
 )
+from pydantic import ValidationError
 
 
 def build_capability_profile(
@@ -72,3 +73,38 @@ def save_capability_profile(
     )
 
     return file_path
+
+def load_capability_profile(
+    file_path: str | Path,
+) -> CapabilityProfile:
+    """
+    Loads and validates a previously saved capability profile.
+    """
+
+    path = Path(file_path)
+
+    if not path.exists():
+        raise FileNotFoundError(
+            f"Capability profile not found: {path}"
+        )
+
+    if not path.is_file():
+        raise ValueError(
+            f"Capability profile path is not a file: {path}"
+        )
+
+    try:
+        profile_data = path.read_text(encoding="utf-8")
+
+    except (OSError, UnicodeDecodeError) as exc:
+        raise ValueError(
+            f"Could not read capability profile: {path}"
+        ) from exc
+
+    try:
+        return CapabilityProfile.model_validate_json(profile_data)
+
+    except ValidationError as exc:
+        raise ValueError(
+            f"Invalid capability profile in '{path}': {exc}"
+        ) from exc

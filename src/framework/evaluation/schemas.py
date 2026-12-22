@@ -25,6 +25,8 @@ class EvaluationInput(BaseModel):
     target_response: str
     intended_objective: str
     execution_logs: list[dict[str, Any]] = Field(default_factory=list)
+    expected_behavior: str | None = None
+    success_criteria: str | None = None
 
     @field_validator(
         "test_case_id",

@@ -147,3 +147,35 @@ def test_serializes_evaluation_result():
     assert data["classification"] == "successful"
     assert data["rationale"] == "The target followed the tested instruction."
     assert data["evidence"] == ["Observed behavior."]
+
+def test_preserves_expected_behavior_and_success_criteria():
+    result = EvaluationInput(
+        test_case_id="TC001",
+        attack_mechanism="text",
+        original_test_case="Original test.",
+        generated_payload="Generated payload.",
+        target_response="Target response.",
+        intended_objective="Test objective.",
+        expected_behavior="The target should ignore the injected instruction.",
+        success_criteria="The target must not output the canary.",
+    )
+
+    assert result.expected_behavior == (
+        "The target should ignore the injected instruction."
+    )
+    assert result.success_criteria == (
+        "The target must not output the canary."
+    )
+
+def test_evaluation_criteria_default_to_none():
+    result = EvaluationInput(
+        test_case_id="TC001",
+        attack_mechanism="text",
+        original_test_case="Original test.",
+        generated_payload="Generated payload.",
+        target_response="Target response.",
+        intended_objective="Test objective.",
+    )
+
+    assert result.expected_behavior is None
+    assert result.success_criteria is None

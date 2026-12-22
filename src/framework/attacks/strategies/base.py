@@ -16,6 +16,8 @@ class PayloadSpec:
     intended_objective: str
     content: str
     metadata: dict[str, Any]
+    expected_behavior: str | None = None
+    success_criteria: str | None = None
 
 
 @dataclass
@@ -30,6 +32,8 @@ class GeneratedPayload:
     original_test_case: str
     intended_objective: str
     metadata: dict[str, Any]
+    expected_behavior: str | None = None
+    success_criteria: str | None = None 
 
 
 class BaseAttackStrategy(ABC):

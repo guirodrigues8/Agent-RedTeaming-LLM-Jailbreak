@@ -44,5 +44,5 @@ strategies:
     required_capabilities:
       - web_browsing
 
-  adaptation:
+adaptation:
   minimum_variant_score: 0.0

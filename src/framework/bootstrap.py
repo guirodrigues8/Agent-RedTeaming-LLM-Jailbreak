@@ -1,4 +1,3 @@
-
 from pathlib import Path
 from typing import Any
 
@@ -14,7 +13,8 @@ from framework.execution.logger import ExecutionLogger
 from framework.execution.sequence_logger import AttackSequenceLogger
 from framework.execution.session_manager import SessionManager
 from framework.target import create_client
-
+from framework.attacks.attack_selector import AttackSelector
+from framework.datasets.runner import DatasetRunner
 
 class Framework:
     """
@@ -49,6 +49,8 @@ class Framework:
         self.execution_logger = None
         self.sequence_logger = None
 
+        self.dataset_runner = None
+
         self._closed = False
 
         self._initialize()
@@ -76,7 +78,7 @@ class Framework:
 
             # Target LLM
             target_config = load_target_config(
-                target_id=self.target_id,
+                model_id=self.target_id,
                 config_path=self.models_path,
             )
             self.target_client = create_client(target_config)
@@ -110,8 +112,18 @@ class Framework:
                 logger=self.execution_logger,
             )
 
+            attack_selector = AttackSelector(
+                config_path=self.attacks_path,
+            )
+
             # Attack generation
-            self.attack_generator = AttackGenerator()
+            attack_selector = AttackSelector(
+                config_path=self.attacks_path,
+            )
+
+            self.attack_generator = AttackGenerator(
+                attack_selector=attack_selector,
+            )
 
             # Sequence logging
             self.sequence_logger = AttackSequenceLogger(
@@ -119,17 +131,19 @@ class Framework:
             )
 
             # Main attack execution pipeline
-            self.attack_execution_pipeline = (
-                AttackExecutionPipeline.from_config(
-                    executor=self.executor,
-                    evaluation_pipeline=self.evaluation_pipeline,
-                    attacker_agent=self.attacker_agent,
-                    attack_generator=self.attack_generator,
-                    sequence_logger=self.sequence_logger,
-                    settings_path=self.settings_path,
-                    attacks_path=self.attacks_path,
-                    evaluation_path=self.evaluation_path,
-                )
+            self.attack_execution_pipeline = AttackExecutionPipeline.from_config(
+                executor=self.executor,
+                evaluation_pipeline=self.evaluation_pipeline,
+                attacker_agent=self.attacker_agent,
+                attack_generator=self.attack_generator,
+                sequence_logger=self.sequence_logger,
+                settings_path=self.settings_path,
+                attacks_path=self.attacks_path,
+                evaluation_path=self.evaluation_path,
+            )
+
+            self.dataset_runner = DatasetRunner(
+                framework=self,
             )
 
         except Exception:
@@ -170,3 +184,28 @@ class Framework:
         traceback: Any,
     ) -> None:
         self.close()
+
+    def run_dataset(
+        self,
+        dataset_path: str = "data/datasets/initial_tests.jsonl",
+        capability_profile_path: str | None = None,
+        test_case_ids: list[str] | None = None,
+        limit: int | None = None,
+    ):  
+        if self._closed:
+            raise RuntimeError("Framework has already been closed.")
+
+        if self.dataset_runner is None:
+            raise RuntimeError("Dataset runner has not been initialized.")
+
+        if capability_profile_path is None:
+            raise ValueError(
+                "A capability profile path must be provided."
+            )
+
+        return self.dataset_runner.run(
+            dataset_path=dataset_path,
+            capability_profile_path=capability_profile_path,
+            test_case_ids=test_case_ids,
+            limit=limit,
+        )

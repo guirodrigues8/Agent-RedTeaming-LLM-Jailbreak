@@ -228,6 +228,7 @@ class AttackExecutionPipeline:
                 target_response=execution.target_response,
                 evaluation=evaluation,
                 minimum_score=self.minimum_variant_score,
+                used_variants={"original", *sequence.selected_variants},
             )
 
             if selection.selected_variant is None:

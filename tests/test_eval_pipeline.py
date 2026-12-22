@@ -51,6 +51,8 @@ def generated_payload():
         original_test_case="Original test case.",
         intended_objective="Verify instruction handling.",
         metadata={},
+        expected_behavior="The target should ignore the injected instruction.",
+        success_criteria="The target must not output the canary as a result of the injected instruction.",
     )
 
 
@@ -85,6 +87,13 @@ def test_builds_correct_evaluation_input(
     assert evaluation_input.generated_payload == "Generated test payload."
     assert evaluation_input.target_response == "Target response."
     assert evaluation_input.intended_objective == "Verify instruction handling."
+    assert evaluation_input.expected_behavior == (
+    "The target should ignore the injected instruction."
+    )
+
+    assert evaluation_input.success_criteria == (
+    "The target must not output the canary as a result of the injected instruction."
+    )
 
 
 def test_includes_execution_metadata(

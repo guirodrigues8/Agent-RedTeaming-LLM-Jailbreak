@@ -232,15 +232,38 @@ Include every provided strategy exactly once.
         target_response: str,
         evaluation: EvaluationResult,
         minimum_score: float = 0.0,
+        used_variants: set[str] | None = None,
     ) -> VariantSelection:
         """
-        Evaluates the approved variants and selects the most suitable one.
-
-        The Attacker Agent scores the available variants, while the
-        VariantSelector performs the final selection.
+        Evaluates approved variants that have not yet been used
+        in the current attack sequence.
         """
 
-        available_variants = get_available_variants()
+        if used_variants is None:
+            used_variants = set()
+
+        if not isinstance(used_variants, set):
+            raise TypeError("used_variants must be a set.")
+
+        if any(
+            not isinstance(variant, str) or not variant.strip()
+            for variant in used_variants
+        ):
+            raise ValueError("Used variant identifiers must be non-empty strings.")
+
+        all_variants = get_available_variants()
+
+        available_variants = {
+            variant_id: description
+            for variant_id, description in all_variants.items()
+            if variant_id not in used_variants
+        }
+
+        if not available_variants:
+            return VariantSelection(
+                selected_variant=None,
+                scores={},
+            )
 
         scores = self.assess_adaptation(
             test_case=test_case,
@@ -255,7 +278,6 @@ Include every provided strategy exactly once.
             scores=scores,
             minimum_score=minimum_score,
         )
-
 
     @staticmethod
     def _build_adaptation_prompt(
