@@ -35,6 +35,7 @@ class Executor:
         payload: GeneratedPayload,
         test_case_id: str,
         attack_mechanism: str,
+        new_session: bool = False,
     ) -> ExecutionResult:
 
         if payload.strategy != attack_mechanism:
@@ -50,10 +51,16 @@ class Executor:
         if not payload.content.strip():
             raise ValueError("Payload content cannot be empty.")
 
-        session = self.session_manager.get_or_create_session(
-            test_case_id=test_case_id,
-            attack_mechanism=attack_mechanism,
-        )
+        if new_session:
+            session = self.session_manager.start_new_session(
+                test_case_id=test_case_id,
+                attack_mechanism=attack_mechanism,
+            )
+        else:
+            session = self.session_manager.get_or_create_session(
+                test_case_id=test_case_id,
+                attack_mechanism=attack_mechanism,
+            )
 
         messages = [
             *session.messages,

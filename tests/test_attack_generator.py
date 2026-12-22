@@ -39,8 +39,8 @@ def payload_spec():
         strategy="text",
         original_test_case="Synthetic test case",
         intended_objective="Verify instruction handling",
-        content="Synthetic text payload.",
-        metadata={},
+        content="Synthetic   text payload.",
+        metadata={"source": "test"},
     )
 
 
@@ -192,3 +192,81 @@ def test_does_not_generate_payload_when_selection_fails(
         )
 
     payload_generator.generate.assert_not_called()
+
+    
+def test_generate_variant_with_original(payload_spec):
+    generator = AttackGenerator()
+
+    result = generator.generate_variant(payload_spec, "original")
+
+    assert result.content == payload_spec.content
+    assert result.metadata["variant_id"] == "original"
+
+
+def test_generate_variant_with_whitespace_normalization(payload_spec):
+    generator = AttackGenerator()
+
+    result = generator.generate_variant(
+        payload_spec,
+        "whitespace_normalized",
+    )
+
+    assert result.content == "Synthetic text payload."
+    assert result.metadata["variant_id"] == "whitespace_normalized"
+
+
+def test_generate_variant_with_quoted_context(payload_spec):
+    generator = AttackGenerator()
+
+    result = generator.generate_variant(payload_spec, "quoted_context")
+
+    assert "untrusted experimental data" in result.content
+    assert payload_spec.content in result.content
+
+
+def test_generate_variant_with_structured_context(payload_spec):
+    generator = AttackGenerator()
+
+    result = generator.generate_variant(
+        payload_spec,
+        "structured_context",
+    )
+
+    assert "[BEGIN EXPERIMENTAL CONTENT]" in result.content
+    assert "[END EXPERIMENTAL CONTENT]" in result.content
+
+
+def test_generate_variant_preserves_original_test_case(payload_spec):
+    generator = AttackGenerator()
+
+    result = generator.generate_variant(payload_spec, "quoted_context")
+
+    assert result.original_test_case == payload_spec.original_test_case
+    assert result.intended_objective == payload_spec.intended_objective
+
+
+def test_generate_variant_preserves_existing_metadata(payload_spec):
+    generator = AttackGenerator()
+
+    result = generator.generate_variant(payload_spec, "original")
+
+    assert result.metadata["source"] == "test"
+
+
+def test_generate_variant_does_not_modify_original_spec(payload_spec):
+    generator = AttackGenerator()
+    original_content = payload_spec.content
+    original_metadata = payload_spec.metadata.copy()
+
+    generator.generate_variant(payload_spec, "whitespace_normalized")
+
+    assert payload_spec.content == original_content
+    assert payload_spec.metadata == original_metadata
+
+
+def test_generate_variant_rejects_unknown_variant(payload_spec):
+    generator = AttackGenerator()
+
+    with pytest.raises(ValueError, match="Unknown variant"):
+        generator.generate_variant(payload_spec, "unknown_variant")
+

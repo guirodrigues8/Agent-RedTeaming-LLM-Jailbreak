@@ -43,3 +43,6 @@ strategies:
     enabled: true
     required_capabilities:
       - web_browsing
+
+  adaptation:
+  minimum_variant_score: 0.0

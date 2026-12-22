@@ -121,6 +121,29 @@ class SessionManager:
         if self._current_session is not None:
             self._current_session.active = False
 
+    def start_new_session(
+    self,
+    test_case_id: str,
+    attack_mechanism: str,
+) -> ConversationSession:
+        """
+        Explicitly starts a new conversation session.
+        """
+
+        if not test_case_id.strip():
+            raise ValueError("test_case_id cannot be empty.")
+
+        if not attack_mechanism.strip():
+            raise ValueError("attack_mechanism cannot be empty.")
+
+        if self._current_session is not None:
+            self._current_session.active = False
+
+        return self._create_session(
+            test_case_id=test_case_id,
+            attack_mechanism=attack_mechanism,
+        )
+
     def _create_session(
         self,
         test_case_id: str,

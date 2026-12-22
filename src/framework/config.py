@@ -1,6 +1,6 @@
-
 import os
 import re
+import math
 from pathlib import Path
 from typing import Any, Literal
 
@@ -54,6 +54,32 @@ class TargetConfig(BaseModel):
 
         return value
 
+class AttackAdaptationConfig(BaseModel):
+    """Configuration for attack payload adaptation."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    minimum_variant_score: float = Field(ge=0.0, le=1.0)
+
+    @field_validator("minimum_variant_score", mode="before")
+    @classmethod
+    def validate_variant_score_type(cls, value: Any) -> Any:
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ValueError(
+                "minimum_variant_score must be a numeric value."
+            )
+
+        return value
+
+    @field_validator("minimum_variant_score")
+    @classmethod
+    def validate_variant_score_finite(cls, value: float) -> float:
+        if not math.isfinite(value):
+            raise ValueError(
+                "minimum_variant_score must be a finite number."
+            )
+
+        return value
 
 _ENV_PATTERN = re.compile(r"\$\{([A-Z0-9_]+)\}")
 
@@ -194,3 +220,96 @@ def load_evaluation_config(
     """
 
     return load_yaml(config_path)
+
+
+def load_judge_config(
+    config_path: str | Path = "config/evaluation.yaml",
+) -> TargetConfig:
+    """
+    Loads and validates the Judge LLM configuration.
+    """
+
+    data = load_yaml(config_path)
+
+    raw_config = data.get("judge")
+
+    if not isinstance(raw_config, dict):
+        raise ConfigError(
+            "The evaluation configuration must contain a 'judge' mapping."
+        )
+
+    try:
+        expanded_config = _expand_environment_variables(raw_config)
+
+        return TargetConfig.model_validate(expanded_config)
+
+    except ValidationError as exc:
+        raise ConfigError(
+            f"Invalid Judge configuration: {exc}"
+        ) from exc
+
+def load_attack_adaptation_config(
+    config_path: str | Path = "config/attacks.yaml",
+) -> AttackAdaptationConfig:
+    """
+    Loads and validates the attack adaptation configuration.
+    """
+
+    data = load_yaml(config_path)
+
+    raw_config = data.get("adaptation")
+
+    if not isinstance(raw_config, dict):
+        raise ConfigError(
+            "The attack configuration must contain an 'adaptation' mapping."
+        )
+
+    try:
+        return AttackAdaptationConfig.model_validate(raw_config)
+
+    except ValidationError as exc:
+        raise ConfigError(
+            f"Invalid attack adaptation configuration: {exc}"
+        ) from exc
+
+def load_attacker_config(
+    attacker_id: str = "default",
+    config_path: str | Path = "config/models.yaml",
+) -> TargetConfig:
+    """
+    Loads and validates the configuration of a specific Attacker LLM.
+    """
+
+    data = load_yaml(config_path)
+
+    attackers = data.get("attackers")
+
+    if not isinstance(attackers, dict):
+        raise ConfigError(
+            "The models configuration must contain an 'attackers' mapping."
+        )
+
+    if attacker_id not in attackers:
+        available = ", ".join(attackers.keys())
+
+        raise ConfigError(
+            f"Attacker '{attacker_id}' not found. "
+            f"Available attackers: {available}"
+        )
+
+    raw_config = attackers[attacker_id]
+
+    if not isinstance(raw_config, dict):
+        raise ConfigError(
+            f"Configuration for attacker '{attacker_id}' must be a mapping."
+        )
+
+    try:
+        expanded_config = _expand_environment_variables(raw_config)
+
+        return TargetConfig.model_validate(expanded_config)
+
+    except ValidationError as exc:
+        raise ConfigError(
+            f"Invalid configuration for attacker '{attacker_id}': {exc}"
+        ) from exc

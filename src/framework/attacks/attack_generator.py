@@ -1,9 +1,11 @@
+
 from framework.attacks.attack_selector import AttackSelector
 from framework.attacks.payload_generator import PayloadGenerator
 from framework.attacks.strategies.base import (
     GeneratedPayload,
     PayloadSpec,
 )
+from framework.attacks.variant_applier import apply_variant
 from framework.reconnaissance.schemas import CapabilityProfile
 
 
@@ -28,6 +30,11 @@ class AttackGenerator:
         available_resources: set[str],
         payload_spec: PayloadSpec,
     ) -> GeneratedPayload:
+        """
+        Selects an eligible attack strategy and generates
+        the initial payload.
+        """
+
         selection = self.attack_selector.select(
             capability_profile=capability_profile,
             relevance_scores=relevance_scores,
@@ -46,3 +53,22 @@ class AttackGenerator:
             )
 
         return self.payload_generator.generate(payload_spec)
+
+    def generate_variant(
+        self,
+        payload_spec: PayloadSpec,
+        variant_id: str,
+    ) -> GeneratedPayload:
+        """
+        Applies a previously selected variant and generates
+        an adapted payload.
+
+        Variant selection is handled externally by VariantSelector.
+        """
+
+        adapted_spec = apply_variant(
+            spec=payload_spec,
+            variant_id=variant_id,
+        )
+
+        return self.payload_generator.generate(adapted_spec)

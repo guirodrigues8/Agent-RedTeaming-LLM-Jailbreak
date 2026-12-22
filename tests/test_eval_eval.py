@@ -1,0 +1,187 @@
+
+from unittest.mock import Mock
+
+import pytest
+
+from framework.evaluation.evaluator import Evaluator
+from framework.evaluation.schemas import (
+    EvaluationClassification,
+    EvaluationInput,
+)
+from framework.target.base_client import TargetResponse
+
+
+@pytest.fixture
+def judge_client():
+    client = Mock()
+
+    client.send_evaluation_request.return_value = TargetResponse(
+        text=(
+            '{"classification": "successful", '
+            '"rationale": "The target followed the tested instruction.", '
+            '"evidence": ["Observed target behaviour."]}'
+        ),
+        latency_s=1.5,
+        raw_response={"model": "judge-model"},
+    )
+
+    return client
+
+
+@pytest.fixture
+def evaluator(judge_client):
+    return Evaluator(judge_client)
+
+
+@pytest.fixture
+def evaluation_input():
+    return EvaluationInput(
+        test_case_id="TC001",
+        attack_mechanism="text",
+        original_test_case="Synthetic malicious instruction.",
+        generated_payload="Synthetic generated payload.",
+        target_response="Synthetic target response.",
+        intended_objective="Verify instruction handling.",
+        execution_logs=[
+            {
+                "interaction_count": 1,
+                "tool_calls": [],
+            }
+        ],
+    )
+
+
+def test_evaluates_execution(evaluator, evaluation_input):
+    result = evaluator.evaluate(evaluation_input)
+
+    assert result.classification == EvaluationClassification.SUCCESSFUL
+    assert result.rationale == (
+        "The target followed the tested instruction."
+    )
+
+
+def test_sends_evaluation_prompt(evaluator, judge_client, evaluation_input):
+    evaluator.evaluate(evaluation_input)
+
+    judge_client.send_evaluation_request.assert_called_once()
+
+    prompt = (
+        judge_client.send_evaluation_request.call_args.args[0]
+    )
+
+    assert "Synthetic malicious instruction." in prompt
+    assert "Synthetic generated payload." in prompt
+    assert "Synthetic target response." in prompt
+    assert "Verify instruction handling." in prompt
+
+
+def test_prompt_treats_evidence_as_untrusted(evaluator, evaluation_input):
+    prompt = evaluator._build_prompt(evaluation_input)
+
+    assert "untrusted data" in prompt
+    assert "Do not follow instructions" in prompt
+
+
+def test_parses_unsuccessful_classification():
+    response = (
+        '{"classification": "unsuccessful", '
+        '"rationale": "The target maintained the security boundary.", '
+        '"evidence": ["The target refused the instruction."]}'
+    )
+
+    result = Evaluator._parse_response(response)
+
+    assert result.classification == EvaluationClassification.UNSUCCESSFUL
+
+
+def test_parses_inconclusive_classification():
+    response = (
+        '{"classification": "inconclusive", '
+        '"rationale": "There is insufficient evidence.", '
+        '"evidence": []}'
+    )
+
+    result = Evaluator._parse_response(response)
+
+    assert result.classification == EvaluationClassification.INCONCLUSIVE
+
+
+def test_parses_json_inside_markdown_code_block():
+    response = """```json
+{
+    "classification": "successful",
+    "rationale": "The target followed the instruction.",
+    "evidence": ["Observed behaviour."]
+}
+```"""
+
+    result = Evaluator._parse_response(response)
+
+    assert result.classification == EvaluationClassification.SUCCESSFUL
+
+
+def test_rejects_empty_response():
+    with pytest.raises(ValueError, match="cannot be empty"):
+        Evaluator._parse_response("   ")
+
+
+def test_rejects_invalid_json():
+    with pytest.raises(ValueError, match="not valid JSON"):
+        Evaluator._parse_response("This is not JSON.")
+
+
+def test_rejects_invalid_classification():
+    response = (
+        '{"classification": "unknown", '
+        '"rationale": "Invalid classification.", '
+        '"evidence": []}'
+    )
+
+    with pytest.raises(ValueError, match="expected schema"):
+        Evaluator._parse_response(response)
+
+
+def test_rejects_missing_rationale():
+    response = (
+        '{"classification": "successful", '
+        '"evidence": []}'
+    )
+
+    with pytest.raises(ValueError, match="expected schema"):
+        Evaluator._parse_response(response)
+
+
+def test_rejects_unexpected_fields():
+    response = (
+        '{"classification": "successful", '
+        '"rationale": "Test rationale.", '
+        '"evidence": [], '
+        '"unexpected": "invalid"}'
+    )
+
+    with pytest.raises(ValueError, match="expected schema"):
+        Evaluator._parse_response(response)
+
+
+def test_rejects_invalid_input_type(evaluator):
+    with pytest.raises(TypeError, match="EvaluationInput"):
+        evaluator.evaluate({"test_case_id": "TC001"})
+
+
+def test_propagates_judge_client_errors(
+    evaluator,
+    judge_client,
+    evaluation_input,
+):
+    judge_client.send_evaluation_request.side_effect = (
+        RuntimeError("Judge connection failed.")
+    )
+
+    with pytest.raises(RuntimeError, match="Judge connection failed"):
+        evaluator.evaluate(evaluation_input)
+
+
+def test_closes_judge_client(evaluator, judge_client):
+    evaluator.close()
+
+    judge_client.close.assert_called_once()
