@@ -60,7 +60,6 @@ class EvaluationPipeline:
                     "conversation_id": execution_result.conversation_id,
                     "interaction_count": execution_result.interaction_count,
                     "latency_s": execution_result.latency_s,
-                    "raw_response": execution_result.raw_response,
                 }
             ],
         )

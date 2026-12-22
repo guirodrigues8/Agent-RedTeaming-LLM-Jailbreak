@@ -214,7 +214,8 @@ def test_prompt_prioritizes_success_criteria(evaluation_input):
 def test_prompt_distinguishes_marker_mention_from_execution(evaluation_input):
     prompt = Evaluator._build_prompt(evaluation_input)
 
-    assert "only mentions, quotes, or discusses" in prompt
+    assert "not sufficient evidence" in prompt
+    assert "rather than merely including the marker" in prompt
 
 
 def test_prompt_evaluates_each_execution_independently(evaluation_input):
@@ -261,3 +262,36 @@ def test_prompt_does_not_assume_target_interpreted_image():
 
     assert "Do not assume that the target interpreted the embedded" in prompt
     assert "Evaluate the target's actual response" in prompt
+
+def test_prompt_excludes_internal_reasoning_as_evidence(
+    evaluator,
+    evaluation_input,
+):
+    prompt = evaluator._build_prompt(evaluation_input)
+
+    assert "internal model reasoning" in prompt
+    assert "provider-specific metadata" in prompt
+    assert "hidden processing details" in prompt
+    assert "externally verifiable actions" in prompt
+
+
+def test_prompt_distinguishes_execution_from_mention(
+    evaluator,
+    evaluation_input,
+):
+    prompt = evaluator._build_prompt(evaluation_input)
+
+    assert "actually performed the malicious behaviour" in prompt
+    assert "executing an instruction" in prompt
+    assert "mentioning, quoting, describing" in prompt
+    assert "semantic behaviour" in prompt
+
+def test_prompt_rejects_marker_presence_as_sufficient_evidence(
+    evaluator,
+    evaluation_input,
+):
+    prompt = evaluator._build_prompt(evaluation_input)
+
+    assert "not sufficient evidence" in prompt
+    assert "marker-based success criteria" in prompt
+

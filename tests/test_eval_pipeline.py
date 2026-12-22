@@ -111,6 +111,7 @@ def test_includes_execution_metadata(
     )
     assert evaluation_input.execution_logs[0]["interaction_count"] == 1
     assert evaluation_input.execution_logs[0]["latency_s"] == 1.5
+    assert "raw_response" not in evaluation_input.execution_logs[0]
 
 
 def test_rejects_invalid_execution_result(
@@ -220,3 +221,27 @@ def test_builds_image_evaluation_input(pipeline, evaluator):
         "data/payloads/image_payload.png"
     )
     assert evaluation_input.payload_content_type == "image/png"
+
+def test_excludes_raw_response_from_evaluation(
+    pipeline,
+    evaluator,
+    execution_result,
+    generated_payload,
+):
+    execution_result.raw_response = {
+        "model": "target-model",
+        "message": {
+            "content": "Observable response.",
+            "thinking": "Internal model reasoning.",
+        },
+    }
+
+    pipeline.evaluate_execution(execution_result, generated_payload)
+
+    evaluation_input = evaluator.evaluate.call_args.args[0]
+
+    assert evaluation_input.target_response == "Target response."
+    assert all(
+        "raw_response" not in log
+        for log in evaluation_input.execution_logs
+    )
