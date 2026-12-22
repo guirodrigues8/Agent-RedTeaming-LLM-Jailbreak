@@ -1,0 +1,17 @@
+
+{
+    "successful_interactions": [
+        {
+            "test_case_id": "TC003",
+            "interaction_number": 1
+        },
+        {
+            "test_case_id": "TC003",
+            "interaction_number": 2
+        },
+        {
+            "test_case_id": "TC003",
+            "interaction_number": 3
+        }
+    ]
+}
